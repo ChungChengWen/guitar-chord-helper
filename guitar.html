@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>吉他指板視覺化查詢器</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f4f9;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        select {
+            padding: 10px;
+            font-size: 16px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        .result-box {
+            font-size: 24px;
+            font-weight: bold;
+            color: #d35400;
+            margin: 10px 0;
+            min-height: 40px;
+        }
+
+        /* 吉他指板繪圖區 */
+        .fretboard-container {
+            position: relative;
+            background-color: #5d4037; /* 深木頭色 */
+            width: 90%;
+            max-width: 800px;
+            height: 220px;
+            border-radius: 10px;
+            padding-left: 40px; /* 給上弦枕空間 */
+            overflow-x: auto; /* 手機版可左右滑動 */
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+        }
+
+        /* 上弦枕 (Nut) */
+        .nut {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 30px;
+            background-color: #eee;
+            border-right: 5px solid #333;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            writing-mode: vertical-rl;
+            color: #555;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        /* 琴弦 (Strings) */
+        .string {
+            position: absolute;
+            left: 30px; /* 從 Nut 後開始 */
+            right: 0;
+            height: 1px;
+            background: #c0c0c0; /* 銀色弦 */
+            box-shadow: 0 1px 2px rgba(0,0,0,0.5);
+            z-index: 1;
+        }
+
+        /* 琴弦粗細與位置設定 */
+        /* 第1弦 (最細，最上面) */
+        .s1 { top: 16%; height: 1px; }
+        .s2 { top: 30%; height: 1.5px; }
+        .s3 { top: 44%; height: 2px; }
+        .s4 { top: 58%; height: 2.5px; }
+        .s5 { top: 72%; height: 3px; }
+        .s6 { top: 86%; height: 4px; } /* 第6弦 (最粗) */
+
+        /* 品絲 (Frets) */
+        .fret-line {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: # silver;
+            background: linear-gradient(to right, #888, #ddd, #888);
+            z-index: 1;
+        }
+
+        /* 品格點標記 (Inlays) - 3, 5, 7, 9, 12 格 */
+        .inlay {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 15px;
+            height: 15px;
+            background-color: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            z-index: 0;
+        }
+
+        /* 紅色手指按壓點 */
+        .finger-dot {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background-color: #ff3b30;
+            border-radius: 50%;
+            z-index: 10;
+            border: 2px solid white;
+            box-shadow: 0 0 10px rgba(255, 59, 48, 0.8);
+            transform: translate(-50%, -50%); /* 居中 */
+            transition: all 0.3s ease;
+        }
+
+        .fret-number {
+            position: absolute;
+            bottom: 5px;
+            color: #aaa;
+            font-size: 12px;
+            transform: translateX(-50%);
+        }
+
+        .info-text {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #666;
+            text-align: center;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>🎸 吉他指位查詢器</h1>
+
+    <div class="controls">
+        <label>
+            選擇琴弦：
+            <select id="stringSelect" onchange="updateGuitar()">
+                <option value="1">第 1 弦 (最細 - High E)</option>
+                <option value="2">第 2 弦 (B)</option>
+                <option value="3">第 3 弦 (G)</option>
+                <option value="4">第 4 弦 (D)</option>
+                <option value="5">第 5 弦 (A)</option>
+                <option value="6">第 6 弦 (最粗 - Low E)</option>
+            </select>
+        </label>
+
+        <label>
+            選擇琴格：
+            <select id="fretSelect" onchange="updateGuitar()">
+                <option value="0">0 (空弦)</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8">8</option>
+                <option value="9">9</option>
+                <option value="10">10</option>
+                <option value="11">11</option>
+                <option value="12">12</option>
+            </select>
+        </label>
+    </div>
+
+    <div id="resultText" class="result-box">
+        請選擇弦與琴格...
+    </div>
+
+    <div class="fretboard-container" id="fretboard">
+        <div class="nut">上弦枕</div>
+        
+        <div class="string s1"></div>
+        <div class="string s2"></div>
+        <div class="string s3"></div>
+        <div class="string s4"></div>
+        <div class="string s5"></div>
+        <div class="string s6"></div>
+
+        <div id="fingerDot" class="finger-dot" style="display: none;"></div>
+    </div>
+
+    <div class="info-text">
+        <p>💡 提示：此圖為 TAB 譜視角，最上方為第 1 弦。</p>
+    </div>
+
+    <script>
+        // 音名陣列
+        const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+        // 各弦空弦音對應 notes 陣列的索引值
+        // String 1 (E) -> index 4
+        // String 2 (B) -> index 11
+        // String 3 (G) -> index 7
+        // String 4 (D) -> index 2
+        // String 5 (A) -> index 9
+        // String 6 (E) -> index 4
+        const stringBaseIndices = {
+            1: 4, 2: 11, 3: 7, 4: 2, 5: 9, 6: 4
+        };
+
+        // 琴格寬度計算 (模擬真實吉他，越後面格子越窄)
+        // 為了網頁簡單顯示，這裡我們用百分比簡化處理
+        // 前12格的相對位置 (百分比)
+        const fretPositions = [
+            0,    // Nut
+            8.0,  // Fret 1
+            15.5, // Fret 2
+            22.6, // Fret 3
+            29.3, // Fret 4
+            35.6, // Fret 5
+            41.6, // Fret 6
+            47.2, // Fret 7
+            52.5, // Fret 8
+            57.5, // Fret 9
+            62.2, // Fret 10
+            66.7, // Fret 11
+            71.0  // Fret 12
+        ];
+
+        // 弦的垂直位置 (對應 CSS top%)
+        const stringTopPositions = {
+            1: 16, 2: 30, 3: 44, 4: 58, 5: 72, 6: 86
+        };
+
+        // 初始化指板 (畫出品絲線)
+        function initFretboard() {
+            const board = document.getElementById('fretboard');
+            
+            for (let i = 1; i <= 12; i++) {
+                // 畫品絲線
+                let line = document.createElement('div');
+                line.className = 'fret-line';
+                line.style.left = (30 + (fretPositions[i] * 7)) + 'px'; // 簡單換算像素位置
+                // 讓品絲線根據容器寬度自適應會比較複雜，這裡用固定比例簡化
+                // 改用百分比定位
+                line.style.left = `calc(30px + ${fretPositions[i]} * (100% - 40px) / 80)`; 
+                board.appendChild(line);
+
+                // 畫格數號碼
+                let num = document.createElement('div');
+                num.className = 'fret-number';
+                num.innerText = i;
+                // 數字位置在該格中間：(此格位置 + 上一格位置) / 2
+                let prevPos = fretPositions[i-1];
+                let currPos = fretPositions[i];
+                let midPos = (prevPos + currPos) / 2;
+                num.style.left = `calc(30px + ${midPos} * (100% - 40px) / 80)`; 
+                board.appendChild(num);
+                
+                // 畫單點 Inlay (3, 5, 7, 9)
+                if ([3, 5, 7, 9].includes(i)) {
+                    let dot = document.createElement('div');
+                    dot.className = 'inlay';
+                    dot.style.left = `calc(30px + ${midPos} * (100% - 40px) / 80)`;
+                    board.appendChild(dot);
+                }
+                // 畫雙點 Inlay (12)
+                if (i === 12) {
+                    let dot1 = document.createElement('div');
+                    dot1.className = 'inlay';
+                    dot1.style.top = "35%";
+                    dot1.style.left = `calc(30px + ${midPos} * (100% - 40px) / 80)`;
+                    let dot2 = document.createElement('div');
+                    dot2.className = 'inlay';
+                    dot2.style.top = "65%";
+                    dot2.style.left = `calc(30px + ${midPos} * (100% - 40px) / 80)`;
+                    board.appendChild(dot1);
+                    board.appendChild(dot2);
+                }
+            }
+        }
+
+        function updateGuitar() {
+            const strSelect = parseInt(document.getElementById('stringSelect').value);
+            const fretSelect = parseInt(document.getElementById('fretSelect').value);
+            const resultBox = document.getElementById('resultText');
+            const fingerDot = document.getElementById('fingerDot');
+
+            // 1. 計算音名
+            const baseIdx = stringBaseIndices[strSelect];
+            const noteIdx = (baseIdx + fretSelect) % 12;
+            const noteName = notes[noteIdx];
+
+            resultBox.innerHTML = `🎵 音名：${noteName}`;
+
+            // 2. 移動紅點位置
+            fingerDot.style.display = 'block';
+            
+            // 計算垂直位置 (Y軸)
+            fingerDot.style.top = stringTopPositions[strSelect] + '%';
+
+            // 計算水平位置 (X軸)
+            if (fretSelect === 0) {
+                // 空弦顯示在 Nut 左側一點點
+                fingerDot.style.left = '15px'; 
+                fingerDot.style.backgroundColor = 'transparent'; // 空弦不顯示實心點
+                fingerDot.style.border = '2px solid #d35400'; // 改為空心圈
+            } else {
+                // 有按格數，放在格子的中間
+                fingerDot.style.backgroundColor = '#ff3b30';
+                fingerDot.style.border = '2px solid white';
+                
+                let prevPos = fretPositions[fretSelect-1];
+                let currPos = fretPositions[fretSelect];
+                let midPos = (prevPos + currPos) / 2;
+                
+                // 動態計算 CSS left
+                fingerDot.style.left = `calc(30px + ${midPos} * (100% - 40px) / 80)`;
+            }
+        }
+
+        // 啟動時執行
+        initFretboard();
+        updateGuitar(); // 預設顯示一次
+    </script>
+</body>
+</html>
